@@ -51,9 +51,18 @@
   .diff.active{background:var(--accent);color:#fff;box-shadow:0 3px 0 var(--accent-d)}
 
   /* ---------- Timer ---------- */
-  .timerwrap{height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+  .timerrow{display:flex;align-items:center;gap:8px}
+  .timerwrap{flex:1;height:14px;background:var(--line);border-radius:99px;overflow:hidden}
   .timerbar{height:100%;width:100%;background:var(--accent);border-radius:99px;transition:width .12s linear}
   .timerbar.warn{background:var(--red)}
+  .timerbar.paused{opacity:.4}
+  .tctrl{
+    border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;
+    font-weight:800;font-size:.8rem;padding:7px 11px;border-radius:12px;cursor:pointer;
+    white-space:nowrap;box-shadow:0 2px 0 var(--line);transition:transform .1s;flex:none;
+  }
+  .tctrl:active{transform:translateY(2px);box-shadow:none}
+  .tctrl.on{background:var(--accent);color:#fff;border-color:transparent;box-shadow:0 2px 0 var(--accent-d)}
 
   /* ---------- Card ---------- */
   .card{
@@ -96,8 +105,9 @@
   .answerrow input{
     flex:1;font-family:inherit;font-size:1.15rem;font-weight:800;padding:14px 16px;
     border:2px solid var(--line);border-radius:16px;outline:none;transition:.15s;color:var(--ink);
-    box-shadow:inset 0 2px 0 rgba(0,0,0,.02);
+    background:#0c111b;box-shadow:inset 0 2px 4px rgba(0,0,0,.35);
   }
+  .answerrow input::placeholder{color:var(--muted);opacity:.7}
   .answerrow input:focus{border-color:var(--accent)}
   .answerrow input.good{border-color:var(--green);background:rgba(88,204,2,.16)}
   .answerrow input.bad{border-color:var(--red);background:rgba(255,75,75,.16)}
@@ -150,6 +160,27 @@
   .modal .note{background:rgba(255,255,255,.05);border-radius:10px;padding:10px 12px;font-size:.84rem;font-weight:700;color:var(--muted);margin-top:10px}
   .closebtn{margin-top:16px;width:100%;border:none;background:var(--accent);color:#fff;font-family:inherit;font-weight:900;font-size:1rem;padding:13px;border-radius:14px;cursor:pointer;box-shadow:0 4px 0 var(--accent-d)}
 
+  /* ---------- Review button + table ---------- */
+  .reviewbtn{
+    border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;
+    font-weight:800;font-size:.92rem;padding:11px;border-radius:16px;cursor:pointer;
+    box-shadow:0 3px 0 var(--line);transition:transform .1s;
+  }
+  .reviewbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+  .verbchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+  .vchip{
+    border:2px solid var(--line);background:transparent;color:var(--ink);font-family:inherit;
+    font-weight:800;font-size:.8rem;padding:6px 11px;border-radius:11px;cursor:pointer;transition:.12s;
+  }
+  .vchip.on{background:var(--accent);color:#fff;border-color:transparent}
+  .revscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}
+  .revtable{width:100%;border-collapse:collapse;font-size:.82rem;min-width:430px}
+  .revtable th,.revtable td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  .revtable th:first-child,.revtable td:first-child{font-weight:900;color:var(--muted);position:sticky;left:0;background:var(--card)}
+  .revtable th.g{color:var(--green)} .revtable th.b{color:var(--blue)} .revtable th.o{color:var(--orange)} .revtable th.p{color:var(--purple)}
+  .revtable td.g{color:#7ee82e} .revtable td.b{color:#5cc6ff} .revtable td.o{color:#ffb24d} .revtable td.p{color:#c08af5}
+  .revtable td{font-weight:700}
+
   /* confetti */
   .confetti{position:fixed;top:-10px;width:9px;height:14px;z-index:60;pointer-events:none;border-radius:2px}
 
@@ -176,7 +207,13 @@
       <button class="diff" data-level="advanced">Avanzado<small>todo mezclado</small></button>
     </div>
 
-    <div class="timerwrap"><div class="timerbar" id="timerbar"></div></div>
+    <button class="reviewbtn" id="reviewBtn">📚 Repasar conjugaciones</button>
+
+    <div class="timerrow">
+      <button class="tctrl" id="pauseBtn" title="Pausar / Reanudar">⏸ Pausa</button>
+      <div class="timerwrap"><div class="timerbar" id="timerbar"></div></div>
+      <button class="tctrl" id="speedBtn" title="Cambiar velocidad">⏱ 10s</button>
+    </div>
 
     <div class="card in" id="card">
       <div class="tenserow">
@@ -203,6 +240,10 @@
 
   <div class="overlay" id="overlay">
     <div class="modal" id="modal"></div>
+  </div>
+
+  <div class="overlay" id="reviewOverlay">
+    <div class="modal" id="reviewModal"></div>
   </div>
 
 <script>
@@ -324,6 +365,7 @@ const POOLS = {
   intermediate: [...REGULAR_VERBS, ...COMMON_IRREG],
   advanced:     [...REGULAR_VERBS, ...COMMON_IRREG, ...HARD_IRREG]
 };
+const ALL_VERBS = [...REGULAR_VERBS, ...COMMON_IRREG, ...HARD_IRREG];
 
 /* ============================================================
    SENTENCE TEMPLATES (time markers + complements per tense)
@@ -377,7 +419,10 @@ function makeQuestion(verb,tenseKey){
    ============================================================ */
 let level="beginner";
 let correct=0, total=0, streak=0, best=0;
-let current=null, timer=null, timeLeft=10, answered=false;
+let current=null, timer=null, answered=false;
+let duration=10, remaining=10, paused=false;
+const SPEEDS=[{label:"⏱ 10s",dur:10},{label:"🐢 20s",dur:20},{label:"🦥 30s",dur:30},{label:"∞ Libre",dur:Infinity}];
+let speedIdx=0;
 
 const $=id=>document.getElementById(id);
 const root=document.documentElement;
@@ -423,19 +468,46 @@ function render(){
 /* ---------- Timer ---------- */
 function startTimer(){
   clearInterval(timer);
-  timeLeft=10;
-  const bar=$("timerbar");
-  bar.classList.remove("warn");
-  bar.style.width="100%";
-  const start=Date.now();
+  paused=false;
+  setPauseBtn();
+  remaining=duration;
+  updateTimerBar();
+  if(duration===Infinity) return; // free mode: no countdown
+  const tick=100;
   timer=setInterval(()=>{
-    const elapsed=(Date.now()-start)/1000;
-    timeLeft=Math.max(0,10-elapsed);
-    const pct=(timeLeft/10)*100;
-    bar.style.width=pct+"%";
-    if(timeLeft<=3) bar.classList.add("warn");
-    if(timeLeft<=0){ clearInterval(timer); timeUp(); }
-  },90);
+    if(paused) return;
+    remaining=Math.max(0,remaining-tick/1000);
+    updateTimerBar();
+    if(remaining<=0){ clearInterval(timer); timeUp(); }
+  },tick);
+}
+
+function updateTimerBar(){
+  const bar=$("timerbar");
+  if(duration===Infinity){ bar.style.width="100%"; bar.classList.remove("warn"); bar.classList.remove("paused"); return; }
+  bar.style.width=(remaining/duration*100)+"%";
+  bar.classList.toggle("warn", remaining<=3 && !paused);
+  bar.classList.toggle("paused", paused);
+}
+
+function setPauseBtn(){
+  const b=$("pauseBtn");
+  b.textContent = paused ? "▶ Seguir" : "⏸ Pausa";
+  b.classList.toggle("on", paused);
+}
+
+function togglePause(){
+  if(answered || duration===Infinity) return;
+  paused=!paused;
+  setPauseBtn();
+  updateTimerBar();
+}
+
+function cycleSpeed(){
+  speedIdx=(speedIdx+1)%SPEEDS.length;
+  duration=SPEEDS[speedIdx].dur;
+  $("speedBtn").textContent=SPEEDS[speedIdx].label;
+  if(!answered) startTimer(); // apply new time to current question
 }
 
 function timeUp(){
@@ -583,6 +655,34 @@ function openCheat(){
 function closeCheat(){ $("overlay").classList.remove("show"); }
 
 /* ============================================================
+   REVIEW TABLE
+   ============================================================ */
+let reviewVerb="hablar";
+const REV_PERSONS=["yo","tú","él / ella","nosotros","vosotros","ellos / ellas"];
+const REV_TENSES=[["pres","Presente","g"],["perf","P. Perfecto","b"],["indef","P. Indefinido","o"],["imp","P. Imperfecto","p"]];
+
+function renderReview(verb){
+  reviewVerb=verb;
+  const chips=ALL_VERBS.map(v=>`<button class="vchip${v===verb?" on":""}" data-v="${v}">${v}</button>`).join("");
+  const head=`<tr><th>Persona</th>`+REV_TENSES.map(t=>`<th class="${t[2]}">${t[1]}</th>`).join("")+`</tr>`;
+  let rows="";
+  for(let p=0;p<6;p++){
+    rows+=`<tr><td>${REV_PERSONS[p]}</td>`+REV_TENSES.map(t=>`<td class="${t[2]}">${conjugate(verb,t[0],p)}</td>`).join("")+`</tr>`;
+  }
+  $("reviewModal").innerHTML=
+    `<h2>📚 Repasar conjugaciones</h2>
+     <div class="frlabel">Choisis un verbe — tableau des 4 temps × 6 personnes</div>
+     <div class="verbchips">${chips}</div>
+     <div class="revscroll"><table class="revtable">${head}${rows}</table></div>
+     <div class="note">🎨 <b style="color:var(--green)">Presente</b> · <b style="color:var(--blue)">Perfecto</b> · <b style="color:var(--orange)">Indefinido</b> · <b style="color:var(--purple)">Imperfecto</b></div>
+     <button class="closebtn" id="closeReview">Cerrar</button>`;
+  $("reviewModal").querySelectorAll(".vchip").forEach(b=>b.onclick=()=>renderReview(b.dataset.v));
+  $("closeReview").onclick=closeReview;
+}
+function openReview(){ renderReview(reviewVerb); $("reviewOverlay").classList.add("show"); }
+function closeReview(){ $("reviewOverlay").classList.remove("show"); }
+
+/* ============================================================
    EVENTS
    ============================================================ */
 $("goBtn").onclick=()=>submit(false);
@@ -590,7 +690,11 @@ $("answer").addEventListener("keydown",e=>{ if(e.key==="Enter"){ if(!answered) s
 $("nextBtn").onclick=nextQuestion;
 $("nextBtn").addEventListener("keydown",e=>{ if(e.key==="Enter") nextQuestion(); });
 $("cheatBtn").onclick=openCheat;
+$("pauseBtn").onclick=togglePause;
+$("speedBtn").onclick=cycleSpeed;
+$("reviewBtn").onclick=openReview;
 $("overlay").onclick=e=>{ if(e.target===$("overlay")) closeCheat(); };
+$("reviewOverlay").onclick=e=>{ if(e.target===$("reviewOverlay")) closeReview(); };
 
 document.querySelectorAll(".diff").forEach(b=>{
   b.onclick=()=>{
@@ -603,7 +707,7 @@ document.querySelectorAll(".diff").forEach(b=>{
 
 // global Enter advance when answered
 document.addEventListener("keydown",e=>{
-  if(e.key==="Enter" && answered && $("overlay").classList.contains("show")===false){
+  if(e.key==="Enter" && answered && !$("overlay").classList.contains("show") && !$("reviewOverlay").classList.contains("show")){
     nextQuestion();
   }
 });
