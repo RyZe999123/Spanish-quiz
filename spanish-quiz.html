@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>¡Conjuga! — Quiz de verbos en español</title>
+<style>
+  :root{
+    --green:#58cc02;  --green-d:#3a8a00;
+    --blue:#1cb0f6;   --blue-d:#1378ad;
+    --orange:#ff9600; --orange-d:#b86a00;
+    --purple:#a560f0; --purple-d:#7339b0;
+    --red:#ff4b4b;    --red-d:#c23535;
+    --ink:#e8edf4;    --muted:#9aa6b8;
+    --bg:#0f1420;     --card:#1a2030;
+    --line:#2c3548;
+    --accent:var(--green); --accent-d:var(--green-d);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:'Nunito','Segoe UI',system-ui,-apple-system,sans-serif;
+    background:var(--bg);color:var(--ink);
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    padding:14px;
+  }
+  .wrap{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px}
+
+  /* ---------- Top bar ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .logo{font-size:1.35rem;font-weight:900;letter-spacing:-.5px;display:flex;align-items:center;gap:6px}
+  .logo .flag{font-size:1.2rem}
+  .stats{display:flex;gap:8px}
+  .pill{
+    background:var(--card);border:2px solid var(--line);border-radius:16px;
+    padding:6px 12px;font-weight:800;font-size:.9rem;display:flex;align-items:center;gap:5px;
+    box-shadow:0 2px 0 var(--line);
+  }
+  .pill .ic{font-size:1rem}
+  .pill.streak{color:var(--orange)}
+  .pill.score{color:var(--blue)}
+
+  /* ---------- Difficulty ---------- */
+  .diffbar{display:flex;gap:8px;background:var(--card);padding:6px;border-radius:18px;border:2px solid var(--line);box-shadow:0 2px 0 var(--line)}
+  .diff{
+    flex:1;border:none;background:transparent;cursor:pointer;font-family:inherit;
+    font-weight:800;font-size:.82rem;color:var(--muted);padding:9px 4px;border-radius:13px;
+    transition:.18s;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;
+  }
+  .diff small{font-weight:700;font-size:.62rem;opacity:.8}
+  .diff.active{background:var(--accent);color:#fff;box-shadow:0 3px 0 var(--accent-d)}
+
+  /* ---------- Timer ---------- */
+  .timerwrap{height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+  .timerbar{height:100%;width:100%;background:var(--accent);border-radius:99px;transition:width .12s linear}
+  .timerbar.warn{background:var(--red)}
+
+  /* ---------- Card ---------- */
+  .card{
+    background:var(--card);border:2px solid var(--line);border-radius:24px;padding:22px 20px;
+    box-shadow:0 6px 0 var(--line);position:relative;overflow:hidden;
+  }
+  .card.in{animation:slideIn .38s cubic-bezier(.2,.9,.3,1.2)}
+  .card.shake{animation:shake .4s}
+  @keyframes slideIn{from{opacity:0;transform:translateX(40px) scale(.97)}to{opacity:1;transform:none}}
+  @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-8px)}40%,60%{transform:translateX(8px)}}
+
+  .tenserow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .tensetag{
+    display:inline-flex;flex-direction:column;gap:2px;background:var(--accent);color:#fff;
+    padding:8px 14px;border-radius:14px;box-shadow:0 3px 0 var(--accent-d);
+  }
+  .tensetag .es{font-weight:900;font-size:1rem;line-height:1.05}
+  .tensetag .fr{font-weight:700;font-size:.72rem;opacity:.95}
+  .cheatbtn{
+    border:none;background:var(--accent);color:#fff;width:42px;height:42px;border-radius:14px;
+    font-size:1.3rem;cursor:pointer;box-shadow:0 3px 0 var(--accent-d);flex:none;
+    transition:transform .1s;
+  }
+  .cheatbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--accent-d)}
+
+  .reminder{
+    background:rgba(255,255,255,.05);border-left:4px solid var(--accent);border-radius:8px;
+    padding:8px 12px;font-size:.82rem;color:var(--muted);font-weight:700;margin-bottom:18px;
+  }
+
+  .sentence{font-size:1.45rem;font-weight:800;line-height:1.5;text-align:center;margin:6px 0 4px}
+  .sentence .blank{
+    display:inline-block;min-width:70px;border-bottom:3px dashed var(--accent);
+    color:transparent;user-select:none;margin:0 2px;vertical-align:bottom;
+  }
+  .sentence .inf{color:var(--accent);font-style:italic}
+  .hint{text-align:center;color:var(--muted);font-weight:700;font-size:.8rem;margin-bottom:16px}
+
+  .answerrow{display:flex;gap:10px}
+  .answerrow input{
+    flex:1;font-family:inherit;font-size:1.15rem;font-weight:800;padding:14px 16px;
+    border:2px solid var(--line);border-radius:16px;outline:none;transition:.15s;color:var(--ink);
+    box-shadow:inset 0 2px 0 rgba(0,0,0,.02);
+  }
+  .answerrow input:focus{border-color:var(--accent)}
+  .answerrow input.good{border-color:var(--green);background:rgba(88,204,2,.16)}
+  .answerrow input.bad{border-color:var(--red);background:rgba(255,75,75,.16)}
+  .gobtn{
+    border:none;background:var(--accent);color:#fff;font-family:inherit;font-weight:900;
+    font-size:1rem;padding:0 22px;border-radius:16px;cursor:pointer;box-shadow:0 4px 0 var(--accent-d);
+    transition:transform .1s;white-space:nowrap;
+  }
+  .gobtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--accent-d)}
+  .gobtn:disabled{opacity:.5;cursor:default}
+
+  /* ---------- Feedback ---------- */
+  .feedback{
+    margin-top:16px;border-radius:16px;padding:14px 16px;font-weight:900;font-size:1.05rem;
+    display:none;align-items:center;gap:10px;animation:pop .3s;
+  }
+  @keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+  .feedback.show{display:flex}
+  .feedback.ok{background:rgba(88,204,2,.16);color:#7ee82e}
+  .feedback.no{background:rgba(255,75,75,.16);color:#ff7a7a}
+  .feedback .big{font-size:1.6rem}
+  .feedback .sub{font-weight:800;font-size:.85rem;opacity:.9;display:block;margin-top:2px}
+  .feedback .sub b{color:var(--ink)}
+
+  .nextbtn{
+    margin-top:14px;width:100%;border:none;background:var(--accent);color:#fff;font-family:inherit;
+    font-weight:900;font-size:1.05rem;padding:15px;border-radius:16px;cursor:pointer;
+    box-shadow:0 4px 0 var(--accent-d);display:none;transition:transform .1s;
+  }
+  .nextbtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--accent-d)}
+  .nextbtn.show{display:block;animation:pop .3s}
+
+  /* ---------- Cheatsheet modal ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;
+    justify-content:center;padding:18px;z-index:50;
+  }
+  .overlay.show{display:flex;animation:fade .2s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .modal{
+    background:var(--card);border-radius:22px;max-width:480px;width:100%;max-height:86vh;
+    overflow-y:auto;padding:22px;border-top:8px solid var(--accent);animation:pop .3s;
+  }
+  .modal h2{margin:0 0 2px;font-size:1.25rem}
+  .modal .frlabel{color:var(--muted);font-weight:800;font-size:.85rem;margin-bottom:14px}
+  .modal table{width:100%;border-collapse:collapse;margin:10px 0;font-size:.9rem}
+  .modal th,.modal td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line)}
+  .modal th{color:var(--accent);font-weight:900}
+  .modal td b{color:var(--accent)}
+  .modal .note{background:rgba(255,255,255,.05);border-radius:10px;padding:10px 12px;font-size:.84rem;font-weight:700;color:var(--muted);margin-top:10px}
+  .closebtn{margin-top:16px;width:100%;border:none;background:var(--accent);color:#fff;font-family:inherit;font-weight:900;font-size:1rem;padding:13px;border-radius:14px;cursor:pointer;box-shadow:0 4px 0 var(--accent-d)}
+
+  /* confetti */
+  .confetti{position:fixed;top:-10px;width:9px;height:14px;z-index:60;pointer-events:none;border-radius:2px}
+
+  @media(max-width:480px){
+    .sentence{font-size:1.2rem}
+    .logo{font-size:1.1rem}
+    .diff{font-size:.72rem}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="logo"><span class="flag">🇪🇸</span> ¡Conjuga!</div>
+      <div class="stats">
+        <div class="pill score"><span class="ic">✅</span><span id="scoreTxt">0/0</span></div>
+        <div class="pill streak"><span class="ic">🔥</span><span id="streakTxt">0</span></div>
+      </div>
+    </div>
+
+    <div class="diffbar" id="diffbar">
+      <button class="diff active" data-level="beginner">Principiante<small>verbos regulares</small></button>
+      <button class="diff" data-level="intermediate">Intermedio<small>irregulares comunes</small></button>
+      <button class="diff" data-level="advanced">Avanzado<small>todo mezclado</small></button>
+    </div>
+
+    <div class="timerwrap"><div class="timerbar" id="timerbar"></div></div>
+
+    <div class="card in" id="card">
+      <div class="tenserow">
+        <div class="tensetag">
+          <span class="es" id="tenseEs">Presente</span>
+          <span class="fr" id="tenseFr">Présent</span>
+        </div>
+        <button class="cheatbtn" id="cheatBtn" title="Aide-mémoire">💡</button>
+      </div>
+      <div class="reminder" id="reminder"></div>
+
+      <div class="sentence" id="sentence"></div>
+      <div class="hint" id="hint"></div>
+
+      <div class="answerrow">
+        <input id="answer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escribe la conjugación…" />
+        <button class="gobtn" id="goBtn">Comprobar</button>
+      </div>
+
+      <div class="feedback" id="feedback"></div>
+      <button class="nextbtn" id="nextBtn">Siguiente →</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal" id="modal"></div>
+  </div>
+
+<script>
+/* ============================================================
+   CONJUGATION ENGINE
+   ============================================================ */
+const PERSONS = ["yo","tú","él","nosotros","vosotros","ellos"];
+const HABER   = ["he","has","ha","hemos","habéis","han"];
+
+// Irregular participles
+const PART = {
+  hacer:"hecho", decir:"dicho", ver:"visto", poner:"puesto",
+  ser:"sido", ir:"ido", volver:"vuelto"
+};
+
+// Irregular stems/forms overrides per tense (arrays: yo,tú,él,nos,vos,ellos)
+const OVR = {
+  ser:{
+    pres:["soy","eres","es","somos","sois","son"],
+    indef:["fui","fuiste","fue","fuimos","fuisteis","fueron"],
+    imp:["era","eras","era","éramos","erais","eran"]
+  },
+  ir:{
+    pres:["voy","vas","va","vamos","vais","van"],
+    indef:["fui","fuiste","fue","fuimos","fuisteis","fueron"],
+    imp:["iba","ibas","iba","íbamos","ibais","iban"]
+  },
+  tener:{
+    pres:["tengo","tienes","tiene","tenemos","tenéis","tienen"],
+    indef:["tuve","tuviste","tuvo","tuvimos","tuvisteis","tuvieron"]
+  },
+  hacer:{
+    pres:["hago","haces","hace","hacemos","hacéis","hacen"],
+    indef:["hice","hiciste","hizo","hicimos","hicisteis","hicieron"]
+  },
+  estar:{
+    pres:["estoy","estás","está","estamos","estáis","están"],
+    indef:["estuve","estuviste","estuvo","estuvimos","estuvisteis","estuvieron"]
+  },
+  ver:{
+    pres:["veo","ves","ve","vemos","veis","ven"],
+    indef:["vi","viste","vio","vimos","visteis","vieron"],
+    imp:["veía","veías","veía","veíamos","veíais","veían"]
+  },
+  decir:{
+    pres:["digo","dices","dice","decimos","decís","dicen"],
+    indef:["dije","dijiste","dijo","dijimos","dijisteis","dijeron"]
+  },
+  poder:{
+    pres:["puedo","puedes","puede","podemos","podéis","pueden"],
+    indef:["pude","pudiste","pudo","pudimos","pudisteis","pudieron"]
+  },
+  querer:{
+    pres:["quiero","quieres","quiere","queremos","queréis","quieren"],
+    indef:["quise","quisiste","quiso","quisimos","quisisteis","quisieron"]
+  },
+  saber:{
+    pres:["sé","sabes","sabe","sabemos","sabéis","saben"],
+    indef:["supe","supiste","supo","supimos","supisteis","supieron"]
+  },
+  venir:{
+    pres:["vengo","vienes","viene","venimos","venís","vienen"],
+    indef:["vine","viniste","vino","vinimos","vinisteis","vinieron"]
+  },
+  poner:{
+    pres:["pongo","pones","pone","ponemos","ponéis","ponen"],
+    indef:["puse","pusiste","puso","pusimos","pusisteis","pusieron"]
+  }
+};
+
+function regular(verb,tense,p){
+  const stem=verb.slice(0,-2), end=verb.slice(-2);
+  const E={
+    pres:{ar:["o","as","a","amos","áis","an"],er:["o","es","e","emos","éis","en"],ir:["o","es","e","imos","ís","en"]},
+    indef:{ar:["é","aste","ó","amos","asteis","aron"],er:["í","iste","ió","imos","isteis","ieron"],ir:["í","iste","ió","imos","isteis","ieron"]},
+    imp:{ar:["aba","abas","aba","ábamos","abais","aban"],er:["ía","ías","ía","íamos","íais","ían"],ir:["ía","ías","ía","íamos","íais","ían"]}
+  };
+  return stem + E[tense][end][p];
+}
+
+function participle(verb){
+  if(PART[verb]) return PART[verb];
+  return verb.slice(0,-2) + (verb.endsWith("ar")?"ado":"ido");
+}
+
+function conjugate(verb,tense,p){
+  if(tense==="perf") return HABER[p]+" "+participle(verb);
+  if(OVR[verb] && OVR[verb][tense]) return OVR[verb][tense][p];
+  return regular(verb,tense,p);
+}
+
+/* ============================================================
+   TENSE METADATA
+   ============================================================ */
+const TENSES = {
+  pres:{ key:"pres", color:"green",  es:"Presente", fr:"Présent",
+    reminder:"Action habituelle ou actuelle. Mots-clés : « normalmente », « siempre », « cada día »." },
+  perf:{ key:"perf", color:"blue",   es:"Pretérito Perfecto", fr:"Passé composé",
+    reminder:"Passé lié au présent (haber + participe). Mots-clés : « hoy », « esta semana », « ya »." },
+  indef:{key:"indef",color:"orange", es:"Pretérito Indefinido", fr:"Passé simple",
+    reminder:"Action passée et terminée. Mots-clés : « ayer », « el año pasado », « anoche »." },
+  imp:{  key:"imp",  color:"purple", es:"Pretérito Imperfecto", fr:"Imparfait",
+    reminder:"Description / habitude au passé. Mots-clés : « antes », « cuando era niño », « siempre »." }
+};
+const COLORS = {
+  green:{c:"--green",d:"--green-d"}, blue:{c:"--blue",d:"--blue-d"},
+  orange:{c:"--orange",d:"--orange-d"}, purple:{c:"--purple",d:"--purple-d"}
+};
+
+/* ============================================================
+   VERB POOLS PER DIFFICULTY
+   ============================================================ */
+const REGULAR_VERBS = ["hablar","comer","vivir"];
+const COMMON_IRREG  = ["ser","ir","tener","estar","hacer","ver"];
+const HARD_IRREG    = ["decir","poder","querer","saber","venir","poner"];
+
+const POOLS = {
+  beginner:     REGULAR_VERBS,
+  intermediate: [...REGULAR_VERBS, ...COMMON_IRREG],
+  advanced:     [...REGULAR_VERBS, ...COMMON_IRREG, ...HARD_IRREG]
+};
+
+/* ============================================================
+   SENTENCE TEMPLATES (time markers + complements per tense)
+   ============================================================ */
+const TIME = {
+  pres:  ["Normalmente","Cada día","Siempre","Todos los días","Generalmente","Ahora"],
+  perf:  ["Hoy","Esta semana","Esta mañana","Ya","Últimamente","Este año"],
+  indef: ["Ayer","El año pasado","La semana pasada","Anoche","En 2010","El lunes"],
+  imp:   ["Antes","Cuando era niño","De pequeño","Todos los veranos","En aquella época","Siempre"]
+};
+const COMP = {
+  hablar:["con mis amigos","por teléfono","mucho","en clase",""],
+  comer:["en casa","una pizza","mucho","fruta",""],
+  vivir:["en Madrid","muy bien","cerca del mar","aquí",""],
+  ser:["muy amable","feliz","estudiante","puntual",""],
+  ir:["al colegio","al parque","de compras","a la playa",""],
+  tener:["mucho trabajo","razón","tiempo libre","hambre",""],
+  estar:["en casa","cansado","muy contento","en el trabajo",""],
+  hacer:["la tarea","deporte","la cena","un pastel",""],
+  ver:["la tele","una película","a sus amigos","el partido",""],
+  decir:["la verdad","que sí","unas palabras","adiós",""],
+  poder:["ayudar","venir","terminarlo","descansar",""],
+  querer:["viajar","ayudar","un café","aprender",""],
+  saber:["la respuesta","la noticia","nadar","cocinar",""],
+  venir:["a la fiesta","conmigo","temprano","a casa",""],
+  poner:["la mesa","música","el libro ahí","los platos",""]
+};
+
+function subjectLabel(p){
+  // small variety for 3rd persons
+  if(p===2) return Math.random()<.5?"él":"ella";
+  if(p===5) return Math.random()<.5?"ellos":"ellas";
+  return PERSONS[p];
+}
+
+function makeQuestion(verb,tenseKey){
+  const p = Math.floor(Math.random()*6);
+  const sub = subjectLabel(p);
+  const time = TIME[tenseKey][Math.floor(Math.random()*TIME[tenseKey].length)];
+  const comps = COMP[verb]||[""];
+  const comp = comps[Math.floor(Math.random()*comps.length)];
+  const answer = conjugate(verb,tenseKey,p);
+  return {
+    verb, tenseKey, person:p, answer,
+    time, sub, comp
+  };
+}
+
+/* ============================================================
+   GAME STATE
+   ============================================================ */
+let level="beginner";
+let correct=0, total=0, streak=0, best=0;
+let current=null, timer=null, timeLeft=10, answered=false;
+
+const $=id=>document.getElementById(id);
+const root=document.documentElement;
+
+function setAccent(color){
+  root.style.setProperty("--accent","var("+COLORS[color].c+")");
+  root.style.setProperty("--accent-d","var("+COLORS[color].d+")");
+}
+
+function nextQuestion(){
+  answered=false;
+  const pool=POOLS[level];
+  const verb=pool[Math.floor(Math.random()*pool.length)];
+  const tKeys=Object.keys(TENSES);
+  const tKey=tKeys[Math.floor(Math.random()*tKeys.length)];
+  current=makeQuestion(verb,tKey);
+  render();
+  startTimer();
+}
+
+function render(){
+  const t=TENSES[current.tenseKey];
+  setAccent(t.color);
+  $("tenseEs").textContent=t.es;
+  $("tenseFr").textContent=t.fr;
+  $("reminder").textContent=t.reminder;
+
+  const text=`${current.time}, ${current.sub} <span class="blank">____</span> <span class="inf">(${current.verb})</span>${current.comp?(" "+current.comp):""}.`;
+  $("sentence").innerHTML=text;
+  $("hint").textContent=`Conjuga «${current.verb}» para «${current.sub}»`;
+
+  const inp=$("answer");
+  inp.value=""; inp.className=""; inp.disabled=false;
+  $("goBtn").disabled=false;
+  $("feedback").className="feedback";
+  $("nextBtn").className="nextbtn";
+
+  const card=$("card");
+  card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
+  setTimeout(()=>inp.focus(),60);
+}
+
+/* ---------- Timer ---------- */
+function startTimer(){
+  clearInterval(timer);
+  timeLeft=10;
+  const bar=$("timerbar");
+  bar.classList.remove("warn");
+  bar.style.width="100%";
+  const start=Date.now();
+  timer=setInterval(()=>{
+    const elapsed=(Date.now()-start)/1000;
+    timeLeft=Math.max(0,10-elapsed);
+    const pct=(timeLeft/10)*100;
+    bar.style.width=pct+"%";
+    if(timeLeft<=3) bar.classList.add("warn");
+    if(timeLeft<=0){ clearInterval(timer); timeUp(); }
+  },90);
+}
+
+function timeUp(){
+  if(answered) return;
+  submit(true);
+}
+
+/* ---------- Answer checking ---------- */
+function normalize(s){
+  return s.toLowerCase().trim().replace(/\s+/g," ")
+    .normalize("NFD").replace(/[̀-ͯ]/g,"");
+}
+
+const PRAISE=["¡Muy bien! 🎉","¡Perfecto! 🔥","¡Excelente! ⭐","¡Genial! 💚","¡Eso es! 🚀","¡Increíble! 🌟"];
+const ENCOURAGE=["¡Casi! 💪","¡No pasa nada! 🙂","¡Sigue así! 👊","¡La próxima! ✨","¡Tú puedes! 🌱"];
+
+function submit(isTimeout){
+  if(answered) return;
+  answered=true;
+  clearInterval(timer);
+
+  const inp=$("answer");
+  inp.disabled=true; $("goBtn").disabled=true;
+
+  const user=inp.value;
+  const ok=!isTimeout && normalize(user)===normalize(current.answer);
+
+  total++;
+  const fb=$("feedback");
+
+  if(ok){
+    correct++; streak++; best=Math.max(best,streak);
+    inp.classList.add("good");
+    const msg=PRAISE[Math.floor(Math.random()*PRAISE.length)];
+    fb.className="feedback show ok";
+    fb.innerHTML=`<span class="big">✅</span><span>${msg}</span>`;
+    burstConfetti();
+  } else {
+    streak=0;
+    inp.classList.add("bad");
+    $("card").classList.add("shake");
+    setTimeout(()=>$("card").classList.remove("shake"),420);
+    const msg=isTimeout?"¡Se acabó el tiempo! ⏰":ENCOURAGE[Math.floor(Math.random()*ENCOURAGE.length)];
+    fb.className="feedback show no";
+    fb.innerHTML=`<span class="big">❌</span><span>${msg}<span class="sub">Respuesta: <b>${current.answer}</b></span></span>`;
+  }
+
+  updateStats();
+  const nb=$("nextBtn");
+  nb.className="nextbtn show";
+  nb.focus();
+}
+
+function updateStats(){
+  $("scoreTxt").textContent=correct+"/"+total;
+  $("streakTxt").textContent=streak;
+}
+
+/* ---------- Confetti ---------- */
+function burstConfetti(){
+  const colors=["#58cc02","#1cb0f6","#ff9600","#a560f0","#ff4b4b","#ffd43b"];
+  for(let i=0;i<26;i++){
+    const c=document.createElement("div");
+    c.className="confetti";
+    c.style.left=Math.random()*100+"vw";
+    c.style.background=colors[Math.floor(Math.random()*colors.length)];
+    c.style.transform="rotate("+Math.random()*360+"deg)";
+    document.body.appendChild(c);
+    const fall=600+Math.random()*700;
+    const drift=(Math.random()-.5)*160;
+    c.animate([
+      {transform:`translate(0,0) rotate(0deg)`,opacity:1},
+      {transform:`translate(${drift}px,${window.innerHeight+40}px) rotate(${Math.random()*720}deg)`,opacity:.9}
+    ],{duration:fall,easing:"cubic-bezier(.2,.6,.4,1)"}).onfinish=()=>c.remove();
+  }
+}
+
+/* ============================================================
+   CHEATSHEET
+   ============================================================ */
+function cheatHTML(tKey){
+  const t=TENSES[tKey];
+  let body="";
+  if(tKey==="pres"){
+    body=`
+    <table>
+      <tr><th>Persona</th><th>-ar (hablar)</th><th>-er (comer)</th><th>-ir (vivir)</th></tr>
+      <tr><td>yo</td><td><b>-o</b> hablo</td><td><b>-o</b> como</td><td><b>-o</b> vivo</td></tr>
+      <tr><td>tú</td><td><b>-as</b> hablas</td><td><b>-es</b> comes</td><td><b>-es</b> vives</td></tr>
+      <tr><td>él/ella</td><td><b>-a</b> habla</td><td><b>-e</b> come</td><td><b>-e</b> vive</td></tr>
+      <tr><td>nosotros</td><td><b>-amos</b></td><td><b>-emos</b></td><td><b>-imos</b></td></tr>
+      <tr><td>vosotros</td><td><b>-áis</b></td><td><b>-éis</b></td><td><b>-ís</b></td></tr>
+      <tr><td>ellos</td><td><b>-an</b></td><td><b>-en</b></td><td><b>-en</b></td></tr>
+    </table>
+    <div class="note">⚠️ Irregulares : soy, voy, tengo, hago, estoy, veo, digo, puedo, quiero, sé, vengo, pongo.</div>`;
+  } else if(tKey==="perf"){
+    body=`
+    <p style="font-weight:800">Estructura : <b>haber</b> (presente) + <b>participio</b></p>
+    <table>
+      <tr><th>Persona</th><th>haber</th></tr>
+      <tr><td>yo</td><td><b>he</b></td></tr>
+      <tr><td>tú</td><td><b>has</b></td></tr>
+      <tr><td>él/ella</td><td><b>ha</b></td></tr>
+      <tr><td>nosotros</td><td><b>hemos</b></td></tr>
+      <tr><td>vosotros</td><td><b>habéis</b></td></tr>
+      <tr><td>ellos</td><td><b>han</b></td></tr>
+    </table>
+    <div class="note">Participio: -ar → <b>-ado</b> (hablado), -er/-ir → <b>-ido</b> (comido, vivido).<br>
+    Irregulares: hecho, dicho, visto, puesto. → <b>he hecho, ha dicho…</b></div>`;
+  } else if(tKey==="indef"){
+    body=`
+    <table>
+      <tr><th>Persona</th><th>-ar (hablar)</th><th>-er/-ir</th></tr>
+      <tr><td>yo</td><td><b>-é</b> hablé</td><td><b>-í</b> comí</td></tr>
+      <tr><td>tú</td><td><b>-aste</b></td><td><b>-iste</b></td></tr>
+      <tr><td>él/ella</td><td><b>-ó</b> habló</td><td><b>-ió</b> comió</td></tr>
+      <tr><td>nosotros</td><td><b>-amos</b></td><td><b>-imos</b></td></tr>
+      <tr><td>vosotros</td><td><b>-asteis</b></td><td><b>-isteis</b></td></tr>
+      <tr><td>ellos</td><td><b>-aron</b></td><td><b>-ieron</b></td></tr>
+    </table>
+    <div class="note">⚠️ Irregulares fuertes: fui, tuve, hice, estuve, dije, pude, quise, supe, vine, puse. (mismas terminaciones: -e, -iste, -o, -imos, -isteis, -ieron)</div>`;
+  } else {
+    body=`
+    <table>
+      <tr><th>Persona</th><th>-ar (hablar)</th><th>-er/-ir</th></tr>
+      <tr><td>yo</td><td><b>-aba</b></td><td><b>-ía</b></td></tr>
+      <tr><td>tú</td><td><b>-abas</b></td><td><b>-ías</b></td></tr>
+      <tr><td>él/ella</td><td><b>-aba</b></td><td><b>-ía</b></td></tr>
+      <tr><td>nosotros</td><td><b>-ábamos</b></td><td><b>-íamos</b></td></tr>
+      <tr><td>vosotros</td><td><b>-abais</b></td><td><b>-íais</b></td></tr>
+      <tr><td>ellos</td><td><b>-aban</b></td><td><b>-ían</b></td></tr>
+    </table>
+    <div class="note">✨ Solo 3 irregulares: <b>ser</b> (era…), <b>ir</b> (iba…), <b>ver</b> (veía…).</div>`;
+  }
+  return `<h2 style="color:var(--accent)">${t.es}</h2>
+    <div class="frlabel">${t.fr} — ${t.reminder}</div>${body}
+    <button class="closebtn" id="closeModal">¡Entendido! 👍</button>`;
+}
+
+function openCheat(){
+  $("modal").innerHTML=cheatHTML(current.tenseKey);
+  $("overlay").classList.add("show");
+  $("closeModal").onclick=closeCheat;
+}
+function closeCheat(){ $("overlay").classList.remove("show"); }
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+$("goBtn").onclick=()=>submit(false);
+$("answer").addEventListener("keydown",e=>{ if(e.key==="Enter"){ if(!answered) submit(false); }});
+$("nextBtn").onclick=nextQuestion;
+$("nextBtn").addEventListener("keydown",e=>{ if(e.key==="Enter") nextQuestion(); });
+$("cheatBtn").onclick=openCheat;
+$("overlay").onclick=e=>{ if(e.target===$("overlay")) closeCheat(); };
+
+document.querySelectorAll(".diff").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll(".diff").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    level=b.dataset.level;
+    nextQuestion();
+  };
+});
+
+// global Enter advance when answered
+document.addEventListener("keydown",e=>{
+  if(e.key==="Enter" && answered && $("overlay").classList.contains("show")===false){
+    nextQuestion();
+  }
+});
+
+// start
+nextQuestion();
+</script>
+</body>
+</html>
